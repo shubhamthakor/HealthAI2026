@@ -24,7 +24,7 @@ const Navbar = () => {
         HealthAI<span>Portal</span>
       </Link>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+      <div className="navbar-actions">
         {isAuthenticated && user && user.role === 'patient' && (
           <div className="lang-switcher">
             <select 
@@ -41,7 +41,7 @@ const Navbar = () => {
         )}
 
         {isAuthenticated && user && (
-          <div className="navbar-user-section" style={{ gap: '12px' }}>
+          <div className="navbar-user-section">
             <span className="navbar-role-tag">{user.role}</span>
             <span className="navbar-username">{user.name}</span>
             <button className="navbar-logout-btn" onClick={handleLogout}>
