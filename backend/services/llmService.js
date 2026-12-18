@@ -11,12 +11,15 @@ const axios = require('axios');
 const generateCompletion = async (messages, systemInstruction = '', jsonMode = false) => {
   const geminiKey = process.env.GEMINI_API_KEY;
   const groqKey = process.env.GROQ_API_KEY;
+  const geminiModel = 'gemini-2.5-flash';
+  const groqModel = 'qwen/qwen3.8-27b';
+  const modeLabel = jsonMode ? 'Intent/JSON' : 'Chat Reply';
 
   if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
     // Call Gemini API
     // Model: gemini-3.8-flash
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${geminiKey}`;
-    
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`;
+
     // Map OpenAI/Groq standard role message format to Gemini's format:
     // role: "user" | "model"
     // contents: [{ role: "user", parts: [{ text: "..." }] }]
@@ -57,21 +60,26 @@ const generateCompletion = async (messages, systemInstruction = '', jsonMode = f
 
       const candidate = response.data?.candidates?.[0];
       const text = candidate?.content?.parts?.[0]?.text;
-      
+
       if (!text) {
         throw new Error('Empty response content from Gemini API');
       }
+      console.log(`✅ [AI Engine] Gemini (${geminiModel}) responded [${modeLabel}]`);
       return text;
     } catch (error) {
-      if (error.response?.status === 429) {
-        console.log('⚠️ [AI Engine Notice] Gemini API daily quota limit exceeded (429 Rate Limit). Responding via Groq LLM (qwen/qwen3.8-27b)...');
-      } else {
-        console.log(`⚠️ [AI Engine Notice] Gemini API temporary issue (${error.response ? error.response.status : error.message}). Responding via Groq LLM (qwen/qwen3.8-27b)...`);
-      }
-      if (!groqKey) {
+      const reason = error.response?.status === 429
+        ? 'daily quota limit exceeded (429 Rate Limit)'
+        : `temporary issue (${error.response ? error.response.status : error.message})`;
+
+      if (!groqKey || groqKey === 'gsk_your_groq_api_key_here') {
+        console.error(`❌ [AI Engine Error] Gemini API ${reason}, and GROQ_API_KEY is not configured [${modeLabel}].`);
         throw error;
       }
+
+      console.log(`⚠️ [AI Engine Notice] Gemini API ${reason}. Falling back to Groq LLM (${groqModel}) [${modeLabel}]...`);
     }
+  } else {
+    console.log(`ℹ️ [AI Engine Notice] GEMINI_API_KEY not configured. Responding via Groq LLM (${groqModel}) [${modeLabel}]...`);
   }
 
   // Fallback / Default: Groq Cloud API
@@ -81,7 +89,7 @@ const generateCompletion = async (messages, systemInstruction = '', jsonMode = f
 
   // Map messages to Groq compatible structure
   const groqMessages = [];
-  
+
   // If there is systemInstruction, prepend it
   if (systemInstruction) {
     groqMessages.push({ role: 'system', content: systemInstruction });
@@ -100,7 +108,7 @@ const generateCompletion = async (messages, systemInstruction = '', jsonMode = f
     const response = await axios.post(
       'https://api.groq.com/openai/v1/chat/completions',
       {
-        model: 'qwen/qwen3.8-27b',
+        model: groqModel,
         messages: groqMessages,
         temperature: 0.1,
         max_tokens: 1024,
@@ -119,6 +127,7 @@ const generateCompletion = async (messages, systemInstruction = '', jsonMode = f
     if (!completionText) {
       throw new Error('Empty response from Groq API');
     }
+    console.log(`✅ [AI Engine] Groq (${groqModel}) responded [${modeLabel}]`);
     return completionText;
   } catch (error) {
     console.error('Groq LLM call failed:', error.response?.data || error.message);

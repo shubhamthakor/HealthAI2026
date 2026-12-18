@@ -116,6 +116,7 @@ Example Output:
     );
 
     const completionText = response.data.choices[0].message.content;
+    console.log('✅ [AI Engine] Groq (qwen/qwen3.8-27b) responded [Symptom Extraction]');
     const parsed = JSON.parse(completionText);
     
     if (parsed && Array.isArray(parsed.symptoms)) {
